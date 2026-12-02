@@ -5,6 +5,83 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Snowflake Upgrade Planner</title>
 <meta name="description" content="Plan your next 20 passive snowflake upgrades in Idle Obelisk Miner.">
+<style>
+#planner .upgrade-label-panel {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.25rem;
+  min-width:0;
+  background:#0b181c;
+  border:1px solid #221d21;
+  border-radius:3px;
+}
+#planner .upgrade-label-panel label {background:transparent;border:0}
+#planner .next-purchase-badge {
+  flex:none;
+  margin:.2rem;
+  padding:.2rem .4rem;
+  background:#70212b;
+  border:1px solid #241d24;
+  color:#fff9f2;
+  font-size:.8rem;
+  line-height:1.3;
+  text-align:right;
+}
+#planner .next-purchase-badge span {display:block;color:#ffdedb}
+#planner .next-purchase.is-inline {
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  margin:-1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+  border:0;
+}
+@media(max-width:600px) {
+  #planner .upgrade-label-panel {flex-wrap:wrap}
+  #planner .next-purchase-badge {margin-left:auto;max-width:100%}
+}
+</style>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const recommendation = document.getElementById("next-purchase");
+  const summary = recommendation.parentElement;
+  const panels = new Map();
+  for (const field of document.querySelectorAll("#levels > div")) {
+    const label = field.querySelector("label");
+    const panel = document.createElement("div");
+    panel.className = "upgrade-label-panel";
+    label.before(panel);
+    panel.append(label);
+    panels.set(label.textContent, panel);
+  }
+  const badge = document.createElement("div");
+  badge.className = "next-purchase-badge";
+  badge.setAttribute("aria-hidden", "true");
+  const title = document.createElement("span");
+  title.textContent = "Next purchase";
+  const details = document.createElement("strong");
+  badge.append(title, details);
+
+  function placeRecommendation() {
+    const text = recommendation.textContent;
+    const [name, purchase] = text.split(" → ");
+    const panel = panels.get(name);
+    summary.classList.toggle("is-inline", Boolean(panel) || text === "Calculating…");
+    if (!panel) {
+      badge.remove();
+      return;
+    }
+    details.textContent = purchase;
+    if (badge.parentElement !== panel) panel.append(badge);
+  }
+  new MutationObserver(placeRecommendation).observe(recommendation, {childList:true});
+  placeRecommendation();
+});
+</script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
   const styles = document.createElement('style');
