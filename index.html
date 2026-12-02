@@ -183,7 +183,7 @@ small{color:var(--sub);display:block;margin-top:1rem;font-size:.875rem}
       <table><thead><tr><th scope="col">Step</th><th scope="col">Upgrade</th><th scope="col">Level</th><th scope="col">Cost</th><th scope="col">Flakes/hour</th><th scope="col">Elapsed</th></tr></thead><tbody id="rows"></tbody></table>
     </div>
   </div>
-  <small>Estimates start with zero snowflakes banked and assume you buy as soon as you can afford each upgrade. The order minimizes estimated time to max all seven passive upgrades. Manual and automatic catches can trigger Bonus Snowfall. The 10 extra flakes have normal payouts, must be caught manually, and cannot trigger another burst. Elapsed time is cumulative.</small>
+  <small>Estimates start with zero snowflakes banked and assume you buy as soon as you can afford each upgrade. The order minimizes estimated time to max all seven passive upgrades. Manual and automatic catches can trigger Bonus Snowfall. The 10 extra flakes have normal payouts and the same catch odds as other flakes, and cannot trigger another burst. Elapsed time is cumulative.</small>
 </section>
 </main>
 <script>
@@ -324,7 +324,7 @@ function calculate(levels) {
     showStatus("Buy Auto-Catch level 1 to start earning passively.");
     return;
   }
-  worker = new Worker("optimizer.js?v=play-style-1");
+  worker = new Worker("optimizer.js?v=bonus-catch-2");
   worker.onerror = () => {
     get("next-purchase").textContent = "Unavailable";
     showStatus("The calculation could not finish. Please try again.");
