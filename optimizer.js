@@ -5,53 +5,66 @@ const costs = [
   [250,350,490,686,960,1344,1882,2635,3689,5165],
   [250,350,490,686,960,1344,1882,2635,3689,5165],
   [1000,1400,1960,2744,3842,5379,7531,10543,14760,20664,28930,40502,56703,79384,111138],
+  [2500],
 ];
 const maximum = costs.map(track => track.length);
+const rainbowMultiplierTrack = 5;
+const bonusSnowfallTrack = 6;
+// Keep bonus snowfall inside each layer so only two time buffers are needed.
+const innerTracks = [bonusSnowfallTrack, 0, 1, 2, 3, 4];
+const trackOrder = [...innerTracks, rainbowMultiplierTrack];
 
-function income([catchLevel, snowfall, goldChance, goldMultiplier, rainbowChance, rainbowMultiplier]) {
+function income([catchLevel, snowfall, goldChance, goldMultiplier, rainbowChance, rainbowMultiplier, bonusSnowfall]) {
+  const catchChance = catchLevel * 0.04;
   const gold = goldChance * 0.02;
   const rainbow = rainbowChance * 0.01;
   const reward = 1 - gold + gold * (5 + goldMultiplier) * (1 + rainbow * (4 + rainbowMultiplier));
-  return 225 * (1 + 0.05 * snowfall) * 0.04 * catchLevel * reward;
+  // Bonus flakes need to be caught and are assumed to have the usual payout distribution.
+  const bonusSpawns = 1 + bonusSnowfall * catchChance * 0.005 * 10;
+  return 225 * (1 + 0.05 * snowfall) * catchChance * reward * bonusSpawns;
 }
 
 function solve(start) {
   if (start[0] === 0) return { rate: 0, rows: [] };
-  const widths = maximum.map((cap, i) => cap - start[i] + 1);
+  const caps = maximum.slice();
+  if (start.length === bonusSnowfallTrack) {
+    start = [...start, 0];
+    caps[bonusSnowfallTrack] = 0;
+  }
+  const widths = caps.map((cap, i) => cap - start[i] + 1);
   let size = 1;
-  const stride = widths.map(width => {
-    const current = size;
-    size *= width;
-    return current;
-  });
-  // Only the current and next rainbow-multiplier layers are needed for future times.
-  const layerSize = stride[5];
+  const stride = [];
+  for (const track of trackOrder) {
+    stride[track] = size;
+    size *= widths[track];
+  }
+  const layerSize = stride[rainbowMultiplierTrack];
   let current = new Float64Array(layerSize);
   let next = new Float64Array(layerSize);
   const choices = new Uint8Array(size);
-  const levels = maximum.slice();
+  const levels = caps.slice();
 
-  for (let layer = widths[5] - 1; layer >= 0; layer--) {
-    levels[5] = start[5] + layer;
+  for (let layer = widths[rainbowMultiplierTrack] - 1; layer >= 0; layer--) {
+    levels[rainbowMultiplierTrack] = start[rainbowMultiplierTrack] + layer;
     for (let offset = layerSize - 1; offset >= 0; offset--) {
       const index = layer * layerSize + offset;
       if (index === size - 1) {
         current[offset] = 0;
         continue;
       }
-      for (let i = 0; i < 5; i++) {
-        levels[i] = start[i] + Math.floor(offset / stride[i]) % widths[i];
+      for (const track of innerTracks) {
+        levels[track] = start[track] + Math.floor(offset / stride[track]) % widths[track];
       }
       const rate = income(levels);
       let best = Infinity;
-      for (let i = 0; i < levels.length; i++) {
-        const level = levels[i];
-        if (level === maximum[i]) continue;
-        const remaining = i === 5 ? next[offset] : current[offset + stride[i]];
-        const time = costs[i][level] / rate + remaining;
+      for (let track = 0; track < levels.length; track++) {
+        const level = levels[track];
+        if (level === caps[track]) continue;
+        const remaining = track === rainbowMultiplierTrack ? next[offset] : current[offset + stride[track]];
+        const time = costs[track][level] / rate + remaining;
         if (time < best) {
           best = time;
-          choices[index] = i;
+          choices[index] = track;
         }
       }
       current[offset] = best;
