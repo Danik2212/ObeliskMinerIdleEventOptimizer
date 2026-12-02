@@ -19,7 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const image = document.createElement('img');
     image.className = 'flake';
     image.alt = '';
-    image.src = 'data:image/png;base64,' + sprites[Math.floor(track / 2)];
+    image.src = 'data:image/png;base64,' + (sprites[Math.floor(track / 2)] ?? sprites[0]);
     return image;
   }
   const fields = [...document.querySelectorAll('#levels > div')];
@@ -79,29 +79,59 @@ small{color:var(--sub);display:block;margin-top:1rem;font-size:.875rem}
 <main>
 <header><p>Idle Obelisk Miner · Winter event</p><h1>Snowflake Upgrade Planner</h1></header>
 <form id="planner">
-  <h2>Current upgrade levels</h2>
+  <div class="planner-heading">
+    <h2>Current upgrade levels</h2>
+    <p class="current-rate" aria-live="polite">Current snowflakes/hour <strong id="current">—</strong></p>
+  </div>
+  <div class="next-purchase" aria-live="polite">
+    <span>Next purchase</span>
+    <strong id="next-purchase">Calculating…</strong>
+  </div>
   <div class="levels" id="levels"></div>
 </form>
 <section aria-labelledby="results">
   <h2 id="results">Your next purchases</h2>
-  <p id="status" role="status"></p>
+  <p id="status" role="status" hidden></p>
   <div id="output" hidden>
-    <div class="stats">
-      <div>Current snowflakes/hour<strong id="current"></strong></div>
-      <div>Snowflakes/hour after this path<strong id="final"></strong></div>
-    </div>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Recommended upgrades">
       <table><thead><tr><th scope="col">Step</th><th scope="col">Upgrade</th><th scope="col">Level</th><th scope="col">Cost</th><th scope="col">Flakes/hour</th><th scope="col">Elapsed</th></tr></thead><tbody id="rows"></tbody></table>
     </div>
   </div>
-  <small>Estimates start with zero snowflakes banked and assume you buy as soon as you can afford each upgrade. The order minimizes estimated time to max all six passive upgrades. Elapsed time is cumulative.</small>
+  <small>Estimates start with zero snowflakes banked and assume you buy as soon as you can afford each upgrade. The order minimizes estimated time to max all seven passive upgrades. Bonus snowfall assumes the extra flakes must be caught and do not trigger another burst. Elapsed time is cumulative.</small>
 </section>
 </main>
 <script>
-const names = ["Auto-Catch", "Snowfall Rate", "Golden Chance", "Golden Multiplier", "Rainbow Chance", "Rainbow Multiplier"];
-const caps = [25, 20, 15, 10, 10, 15];
-const defaults = [12, 12, 3, 1, 0, 0];
+const plannerStyles = document.createElement("style");
+plannerStyles.textContent = `
+#planner .planner-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem 1rem;margin-bottom:.75rem}
+#planner .planner-heading h2,#planner .current-rate {margin:0}
+#planner .current-rate {padding:.3rem .55rem;background:#0b181c;border:1px solid #241d24}
+#current {color:#a8ebff;font-variant-numeric:tabular-nums}
+#planner .next-purchase {display:flex;flex-wrap:wrap;gap:.25rem .75rem;padding:.55rem .75rem;margin-bottom:.75rem;background:#70212b;border:1px solid #241d24}
+#planner .next-purchase span {color:#ffdedb}
+#planner .upgrade {grid-template-columns:32px minmax(0,1fr) auto}
+#planner .upgrade label {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;overflow-wrap:normal;hyphens:auto}
+#planner .bonus-effect {grid-column:2 / -1;grid-row:2;margin:0;padding:0 .25rem .2rem;font-size:.8rem}
+#planner .field {grid-column:3;grid-row:1;gap:.25rem;padding:.2rem;white-space:nowrap}
+#planner .field input {width:2.2rem;text-align:center;appearance:textfield}
+#planner .field input::-webkit-inner-spin-button,#planner .field input::-webkit-outer-spin-button {-webkit-appearance:none;margin:0}
+#planner .field button {min-width:44px;min-height:44px;padding:0;border:1px solid #576b76;border-radius:3px;background:#203e4c;color:#fff;font:700 1.3rem/1 monospace;cursor:pointer}
+#planner .field button:disabled {opacity:.5;cursor:default}
+#planner .field span {white-space:nowrap}
+@media(max-width:420px) {
+  #planner .upgrade {grid-template-columns:24px minmax(0,1fr) auto;gap:.25rem;padding:.25rem}
+  #planner .upgrade > img {width:24px;height:24px}
+  #planner .upgrade label {padding:.2rem;overflow-wrap:anywhere}
+  #planner .field {gap:.15rem}
+}
+`;
+document.head.append(plannerStyles);
+const names = ["Auto-Catch", "Snowfall Rate", "Golden Chance", "Golden Multiplier", "Rainbow Chance", "Rainbow Multiplier", "Bonus Snowfall"];
+const caps = [25, 20, 15, 10, 10, 15, 1];
+const defaults = [12, 12, 3, 1, 0, 0, 0];
 const storageKey = "snowflake-upgrade-planner.levels";
+const get = id => document.getElementById(id);
+const format = value => value.toLocaleString(undefined, {maximumFractionDigits: 1});
 function loadLevels() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -114,16 +144,53 @@ function loadLevels() {
   }
 }
 const savedLevels = loadLevels();
-const get = id => document.getElementById(id);
-const format = value => value.toLocaleString(undefined, {maximumFractionDigits: 1});
 const inputs = names.map((name, i) => {
   const field = document.createElement("div");
-  field.innerHTML = '<label for="level-' + i + '">' + name + '</label><div class="field"><input type="number" min="0" step="1" required id="level-' + i + '" max="' + caps[i] + '" value="' + savedLevels[i] + '"><span aria-hidden="true">/ ' + caps[i] + '</span></div>';
+  field.innerHTML = '<label for="level-' + i + '">' + name + '</label><div class="field"><button type="button" aria-label="Decrease ' + name + '">−</button><input type="number" min="0" step="1" required id="level-' + i + '" max="' + caps[i] + '" value="' + savedLevels[i] + '"><span aria-hidden="true">/' + caps[i] + '</span><button type="button" aria-label="Increase ' + name + '">+</button></div>';
   get("levels").append(field);
-  return field.querySelector("input");
+  const input = field.querySelector("input");
+  if (i === 6) {
+    const effect = document.createElement("small");
+    effect.textContent = "0.5% per catch to spawn 10 flakes · Costs 2,500";
+    // Keep the effect outside the label text used by the purchase icons.
+    effect.id = "bonus-snowfall-effect";
+    input.setAttribute("aria-describedby", effect.id);
+    field.querySelector("label").after(effect);
+    effect.className = "bonus-effect";
+  }
+  const [minus, plus] = field.querySelectorAll("button");
+  function updateButtons() {
+    minus.disabled = input.validity.valid && input.valueAsNumber === 0;
+    plus.disabled = input.validity.valid && input.valueAsNumber === caps[i];
+  }
+  function changeLevel(delta) {
+    const level = input.validity.valid ? input.valueAsNumber : savedLevels[i];
+    input.value = Math.min(caps[i], Math.max(0, level + delta));
+    input.dispatchEvent(new Event("input", {bubbles: true}));
+  }
+  minus.addEventListener("click", () => changeLevel(-1));
+  plus.addEventListener("click", () => changeLevel(1));
+  input.addEventListener("input", () => {
+    updateButtons();
+    if (input.validity.valid) {
+      savedLevels[i] = input.valueAsNumber;
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(savedLevels));
+      } catch {
+        // Calculations still work when browser storage is unavailable.
+      }
+    }
+    scheduleCalculation();
+  });
+  updateButtons();
+  return input;
 });
 let worker;
 let calculationTimer;
+function showStatus(message) {
+  get("status").textContent = message;
+  get("status").hidden = !message;
+}
 function scheduleCalculation() {
   clearTimeout(calculationTimer);
   if (worker) {
@@ -131,28 +198,37 @@ function scheduleCalculation() {
     worker = undefined;
   }
   get("output").hidden = true;
+  get("current").textContent = "—";
   if (inputs.some(input => !input.validity.valid)) {
-    get("status").textContent = "Enter a whole number between zero and the maximum for each upgrade.";
+    get("next-purchase").textContent = "Enter valid upgrade levels";
+    showStatus("Enter a whole number between zero and the maximum for each upgrade.");
     return;
   }
-  get("status").textContent = "Calculating the purchase order…";
+  get("next-purchase").textContent = "Calculating…";
+  showStatus("");
   calculationTimer = setTimeout(() => calculate(inputs.map(input => input.valueAsNumber)), 200);
 }
 
 function calculate(levels) {
   if (levels[0] === 0) {
-    get("status").textContent = "Buy Auto-Catch level 1 for 10 snowflakes to start earning passively. Then enter level 1 here.";
+    get("current").textContent = "0";
+    get("next-purchase").textContent = "Auto-Catch → 1/25 · 10 snowflakes";
+    showStatus("Buy Auto-Catch level 1 to start earning passively.");
     return;
   }
-  get("status").textContent = "Calculating the purchase order…";
-  worker = new Worker("optimizer.js");
-  worker.onerror = () => { get("status").textContent = "The calculation could not finish. Please try again."; };
-  worker.onmessage = ({data}) => {
-    const {rate, rows} = data;
-    get("status").textContent = rows.length ? "" : "All six passive upgrades are maxed.";
-    if (!rows.length) return;
+  worker = new Worker("optimizer.js?v=bonus-snowfall-1");
+  worker.onerror = () => {
+    get("next-purchase").textContent = "Unavailable";
+    showStatus("The calculation could not finish. Please try again.");
+  };
+  worker.onmessage = ({data: {rate, rows}}) => {
     get("current").textContent = format(rate);
-    get("final").textContent = format(rows.at(-1).rate);
+    if (!rows.length) {
+      get("next-purchase").textContent = "All passive upgrades are maxed";
+      return;
+    }
+    const first = rows[0];
+    get("next-purchase").textContent = names[first.track] + " → " + first.level + "/" + caps[first.track] + " · " + format(first.cost) + " snowflakes";
     get("rows").replaceChildren(...rows.map((row, i) => {
       const tr = document.createElement("tr");
       const minutes = Math.max(1, Math.round(row.hours * 60));
@@ -167,19 +243,6 @@ function calculate(levels) {
   worker.postMessage(levels);
 }
 get("planner").addEventListener("submit", event => event.preventDefault());
-inputs.forEach((input, i) => {
-  input.addEventListener("input", () => {
-    if (input.validity.valid) {
-      savedLevels[i] = input.valueAsNumber;
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(savedLevels));
-      } catch {
-        // Calculations still work when browser storage is unavailable.
-      }
-    }
-    scheduleCalculation();
-  });
-});
 scheduleCalculation();
 </script>
 </body>
