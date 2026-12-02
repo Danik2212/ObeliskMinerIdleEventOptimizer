@@ -183,7 +183,7 @@ small{color:var(--sub);display:block;margin-top:1rem;font-size:.875rem}
       <table><thead><tr><th scope="col">Step</th><th scope="col">Upgrade</th><th scope="col">Level</th><th scope="col">Cost</th><th scope="col">Flakes/hour</th><th scope="col">Elapsed</th></tr></thead><tbody id="rows"></tbody></table>
     </div>
   </div>
-  <small>Estimates start with zero snowflakes banked and assume you buy as soon as you can afford each upgrade. The order minimizes estimated time to max all seven passive upgrades. Manual and automatic catches can trigger Bonus Snowfall. The 10 extra flakes have normal payouts and the same catch odds as other flakes, and cannot trigger another burst. Elapsed time is cumulative.</small>
+  <small>Estimates start with zero snowflakes banked and assume you buy as soon as you can afford each upgrade. The order minimizes estimated time to max all seven snowflake upgrades. Manual and automatic catches can trigger Bonus Snowfall. The 10 extra flakes have normal payouts and the same catch odds as other flakes, and cannot trigger another burst. Elapsed time is cumulative.</small>
 </section>
 </main>
 <script>
@@ -203,7 +203,7 @@ plannerStyles.textContent = `
 #planner .upgrade {grid-template-columns:32px minmax(0,1fr) auto}
 #planner .upgrade label {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;overflow-wrap:normal;hyphens:auto}
 #planner .upgrade-label-panel label[data-effect]::after {content:attr(data-effect);font-size:.8rem;font-weight:400;color:#e0d5cd}
-#planner .bonus-effect {grid-column:2 / -1;grid-row:2;margin:0;padding:0 .25rem .2rem;font-size:.8rem}
+#planner .upgrade-group-heading {margin:.55rem 0 .1rem;padding:.2rem .5rem;background:#765d5b;border:1px solid #231d21;justify-self:start;font-size:1rem} #planner .bonus-effect {grid-column:2 / -1;grid-row:2;margin:0;padding:0 .25rem .2rem;font-size:.8rem}
 #planner .field {grid-column:3;grid-row:1;gap:.25rem;padding:.2rem;white-space:nowrap}
 #planner .field input {width:2.2rem;text-align:center;appearance:textfield}
 #planner .field input::-webkit-inner-spin-button,#planner .field input::-webkit-outer-spin-button {-webkit-appearance:none;margin:0}
@@ -228,7 +228,7 @@ const names = [
   "0.5% Chance Per Catch",
 ];
 const caps = [25, 20, 15, 10, 10, 15, 1];
-const defaults = [12, 12, 3, 1, 0, 0, 0];
+const defaults = names.map(() => 0);
 const storageKey = "snowflake-upgrade-planner.levels";
 const get = id => document.getElementById(id);
 const playStyle = get("play-style");
@@ -263,6 +263,12 @@ const savedLevels = loadLevels();
 const inputs = names.map((name, i) => {
   const field = document.createElement("div");
   field.innerHTML = '<label for="level-' + i + '">' + name + '</label><div class="field"><button type="button" aria-label="Decrease ' + name + '">−</button><input type="number" min="0" step="1" required id="level-' + i + '" max="' + caps[i] + '" value="' + savedLevels[i] + '"><span aria-hidden="true">/' + caps[i] + '</span><button type="button" aria-label="Increase ' + name + '">+</button></div>';
+  if (i === 0 || i === names.length - 1) {
+    const heading = document.createElement("h3");
+    heading.className = "upgrade-group-heading";
+    heading.textContent = i === 0 ? "Passive Upgrades" : "Active Upgrades";
+    get("levels").append(heading);
+  }
   get("levels").append(field);
   const input = field.querySelector("input");
   if (i === 6) {
