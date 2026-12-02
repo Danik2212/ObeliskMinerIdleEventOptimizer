@@ -202,6 +202,7 @@ plannerStyles.textContent = `
 #planner .next-purchase span {color:#ffdedb}
 #planner .upgrade {grid-template-columns:32px minmax(0,1fr) auto}
 #planner .upgrade label {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;overflow-wrap:normal;hyphens:auto}
+#planner .upgrade-label-panel label[data-effect]::after {content:attr(data-effect);font-size:.8rem;font-weight:400;color:#e0d5cd}
 #planner .bonus-effect {grid-column:2 / -1;grid-row:2;margin:0;padding:0 .25rem .2rem;font-size:.8rem}
 #planner .field {grid-column:3;grid-row:1;gap:.25rem;padding:.2rem;white-space:nowrap}
 #planner .field input {width:2.2rem;text-align:center;appearance:textfield}
@@ -217,7 +218,15 @@ plannerStyles.textContent = `
 }
 `;
 document.head.append(plannerStyles);
-const names = ["Auto-Catch", "Snowfall Rate", "Golden Chance", "Golden Multiplier", "Rainbow Chance", "Rainbow Multiplier", "Bonus Snowfall"];
+const names = [
+  "+4% Snowflake Auto Catch",
+  "+5% Snowfall Rate",
+  "+2% Golden Snowflakes",
+  "+1x Golden Snowflake Multiplier",
+  "+1% Rainbow Snowflakes",
+  "+1x Rainbow Snowflake Multiplier",
+  "0.5% Chance Per Catch",
+];
 const caps = [25, 20, 15, 10, 10, 15, 1];
 const defaults = [12, 12, 3, 1, 0, 0, 0];
 const storageKey = "snowflake-upgrade-planner.levels";
@@ -258,7 +267,7 @@ const inputs = names.map((name, i) => {
   const input = field.querySelector("input");
   if (i === 6) {
     const effect = document.createElement("small");
-    effect.textContent = "0.5% per catch to spawn 10 flakes · Costs 2,500";
+    effect.textContent = "Costs 2,500 snowflakes";
     // Keep the effect outside the label text used by the purchase icons.
     effect.id = "bonus-snowfall-effect";
     input.setAttribute("aria-describedby", effect.id);
@@ -298,7 +307,25 @@ function showStatus(message) {
   get("status").textContent = message;
   get("status").hidden = !message;
 }
+function updateUpgradeDetails() {
+  const snowfallFactor = 1 + savedLevels[1] * 0.05;
+  const goldenMultiplier = 5 + savedLevels[3];
+  const rainbowMultiplier = goldenMultiplier * (5 + savedLevels[5]);
+  const details = [
+    "Flakes Catch Themselves",
+    "Falls Every " + (12 / snowfallFactor).toFixed(1) + "–" + (20 / snowfallFactor).toFixed(1) + "s",
+    "Worth " + goldenMultiplier + "x",
+    null,
+    "Worth " + rainbowMultiplier + "x",
+    null,
+    "10 Snowflakes Fall",
+  ];
+  details.forEach((detail, i) => {
+    if (detail) inputs[i].labels[0].dataset.effect = detail;
+  });
+}
 function scheduleCalculation() {
+  updateUpgradeDetails();
   clearTimeout(calculationTimer);
   if (worker) {
     worker.terminate();
@@ -320,7 +347,7 @@ function calculate(levels) {
   const manualCatch = Number(playStyle.value);
   if (levels[0] === 0 && manualCatch === 0) {
     get("current").textContent = "0";
-    get("next-purchase").textContent = "Auto-Catch → 1/25 · 10 snowflakes";
+    get("next-purchase").textContent = names[0] + " → 1/25 · 10 snowflakes";
     showStatus("Buy Auto-Catch level 1 to start earning passively.");
     return;
   }
