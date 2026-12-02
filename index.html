@@ -357,7 +357,7 @@ function calculate(levels) {
     showStatus("Buy Auto-Catch level 1 to start earning passively.");
     return;
   }
-  worker = new Worker("optimizer.js?v=bonus-catch-2");
+  worker = new Worker("optimizer.js?v=rainbow-costs-3");
   worker.onerror = () => {
     get("next-purchase").textContent = "Unavailable";
     showStatus("The calculation could not finish. Please try again.");
