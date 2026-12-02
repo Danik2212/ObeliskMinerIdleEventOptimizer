@@ -156,6 +156,15 @@ small{color:var(--sub);display:block;margin-top:1rem;font-size:.875rem}
 <main>
 <header><p>Idle Obelisk Miner · Winter event</p><h1>Snowflake Upgrade Planner</h1></header>
 <form id="planner">
+  <div class="play-settings">
+    <label for="play-style">Play style</label>
+    <select id="play-style" aria-describedby="play-style-help">
+      <option value="0">Full idle</option>
+      <option value="0.5">Semi-active</option>
+      <option value="1">Active</option>
+    </select>
+    <small id="play-style-help">Assumes you manually catch 0%, 50%, or 100% of flakes that need a manual catch.</small>
+  </div>
   <div class="planner-heading">
     <h2>Current upgrade levels</h2>
     <p class="current-rate" aria-live="polite">Current snowflakes/hour <strong id="current">—</strong></p>
@@ -174,12 +183,17 @@ small{color:var(--sub);display:block;margin-top:1rem;font-size:.875rem}
       <table><thead><tr><th scope="col">Step</th><th scope="col">Upgrade</th><th scope="col">Level</th><th scope="col">Cost</th><th scope="col">Flakes/hour</th><th scope="col">Elapsed</th></tr></thead><tbody id="rows"></tbody></table>
     </div>
   </div>
-  <small>Estimates start with zero snowflakes banked and assume you buy as soon as you can afford each upgrade. The order minimizes estimated time to max all seven passive upgrades. Bonus snowfall assumes the extra flakes must be caught and do not trigger another burst. Elapsed time is cumulative.</small>
+  <small>Estimates start with zero snowflakes banked and assume you buy as soon as you can afford each upgrade. The order minimizes estimated time to max all seven passive upgrades. Manual and automatic catches can trigger Bonus Snowfall. The 10 extra flakes have normal payouts, must be caught manually, and cannot trigger another burst. Elapsed time is cumulative.</small>
 </section>
 </main>
 <script>
 const plannerStyles = document.createElement("style");
 plannerStyles.textContent = `
+#planner .play-settings {display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .65rem;margin-bottom:.8rem;padding:.45rem .6rem;background:#0b181c;border:1px solid #241d24;border-radius:3px}
+#planner .play-settings label,#planner .play-settings small {margin:0}
+#planner .play-settings label {font-weight:700;color:#fff9f2}
+#planner .play-settings select {min-height:36px;padding:.25rem 1.8rem .25rem .45rem;border:1px solid #576b76;border-radius:3px;background:#203e4c;color:#fff;font:inherit;appearance:none;background-image:linear-gradient(45deg,transparent 50%,#fff 50%),linear-gradient(135deg,#fff 50%,transparent 50%);background-position:calc(100% - 13px) 50%,calc(100% - 8px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+#planner .play-settings small {font-size:.8rem;color:#e0d5cd}
 #planner .planner-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem 1rem;margin-bottom:.75rem}
 #planner .planner-heading h2,#planner .current-rate {margin:0}
 #planner .current-rate {padding:.3rem .55rem;background:#0b181c;border:1px solid #241d24}
@@ -208,6 +222,22 @@ const caps = [25, 20, 15, 10, 10, 15, 1];
 const defaults = [12, 12, 3, 1, 0, 0, 0];
 const storageKey = "snowflake-upgrade-planner.levels";
 const get = id => document.getElementById(id);
+const playStyle = get("play-style");
+const playStyleKey = "snowflake-upgrade-planner.play-style";
+try {
+  const saved = localStorage.getItem(playStyleKey);
+  if (["0", "0.5", "1"].includes(saved)) playStyle.value = saved;
+} catch {
+  // Full idle is the default when storage is unavailable.
+}
+playStyle.addEventListener("change", () => {
+  try {
+    localStorage.setItem(playStyleKey, playStyle.value);
+  } catch {
+    // Play style still works when browser storage is unavailable.
+  }
+  scheduleCalculation();
+});
 const format = value => value.toLocaleString(undefined, {maximumFractionDigits: 1});
 function loadLevels() {
   try {
@@ -287,13 +317,14 @@ function scheduleCalculation() {
 }
 
 function calculate(levels) {
-  if (levels[0] === 0) {
+  const manualCatch = Number(playStyle.value);
+  if (levels[0] === 0 && manualCatch === 0) {
     get("current").textContent = "0";
     get("next-purchase").textContent = "Auto-Catch → 1/25 · 10 snowflakes";
     showStatus("Buy Auto-Catch level 1 to start earning passively.");
     return;
   }
-  worker = new Worker("optimizer.js?v=bonus-snowfall-1");
+  worker = new Worker("optimizer.js?v=play-style-1");
   worker.onerror = () => {
     get("next-purchase").textContent = "Unavailable";
     showStatus("The calculation could not finish. Please try again.");
@@ -317,7 +348,7 @@ function calculate(levels) {
     }));
     get("output").hidden = false;
   };
-  worker.postMessage(levels);
+  worker.postMessage({levels, manualCatch});
 }
 get("planner").addEventListener("submit", event => event.preventDefault());
 scheduleCalculation();
