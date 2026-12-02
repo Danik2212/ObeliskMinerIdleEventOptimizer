@@ -20,8 +20,8 @@ function income([catchLevel, snowfall, goldChance, goldMultiplier, rainbowChance
   const gold = goldChance * 0.02;
   const rainbow = rainbowChance * 0.01;
   const reward = 1 - gold + gold * (5 + goldMultiplier) * (1 + rainbow * (4 + rainbowMultiplier));
-  // Only ordinary flakes can trigger a burst. Bonus flakes require a manual catch.
-  const bonusSpawns = 1 + bonusSnowfall * 0.005 * 10 * manualCatch;
+  // Only ordinary flakes can trigger a burst. Bonus flakes have the same catch chance as ordinary flakes.
+  const bonusSpawns = 1 + bonusSnowfall * 0.005 * 10 * catchChance;
   return 225 * (1 + 0.05 * snowfall) * catchChance * reward * bonusSpawns;
 }
 
