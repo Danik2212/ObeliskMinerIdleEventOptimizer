@@ -5,6 +5,48 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Snowflake Upgrade Planner</title>
 <meta name="description" content="Plan your next 20 passive snowflake upgrades in Idle Obelisk Miner.">
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const styles = document.createElement('style');
+  styles.textContent = "\n:root{--bg:#3b4960;--card:#645050;--ink:#fff9f2;--sub:#e0d5cd;--line:#241d24;--ice:#a8ebff;--well:#0b181c;--red:#8e202b}\nbody{min-height:100vh;background:repeating-linear-gradient(43deg,#526279 0 90px,#495970 90px 180px,#3d4e66 180px 290px);font-family:ui-monospace,\"Courier New\",monospace}\nheader p{color:#e1f1ff}\nh1,h2{letter-spacing:.025em;text-shadow:2px 2px #151c27}\nh1{font-size:clamp(1.75rem,5vw,3rem)}\nsection,form{border:2px solid var(--line);border-radius:3px;box-shadow:4px 4px #182232}\nh2{display:table;padding:.2rem .6rem;background:#765d5b;border:1px solid #231d21}\n.levels{grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}\n.upgrade{display:grid;grid-template-columns:32px minmax(0,1fr) 6.3rem;align-items:stretch;gap:.4rem;padding:.35rem;background:#8a6d68;border:1px solid #231d21;box-shadow:2px 2px #221b22}\n.upgrade>img{align-self:center;width:32px;height:32px}\n.upgrade label,.field{display:flex;align-items:center;min-width:0;margin:0;padding:.4rem;background:var(--well);border:1px solid #221d21;border-radius:3px}\n.upgrade label{font-weight:700;line-height:1.25}\n.field{gap:.25rem;color:var(--ink);font-size:.875rem}\n.field input{padding:.2rem;border-color:#51616d;background:#14272e;border-radius:2px}\n.flake{width:24px;height:24px;image-rendering:pixelated;vertical-align:middle}\n.stats div{background:var(--well);border:1px solid var(--line);padding:.45rem .65rem}\n.table-wrap{background:var(--well);border:1px solid var(--line)}\nth,td{border-bottom-color:#35424b}\ntbody tr:first-child{background:#203e4c}\n.purchase-name{white-space:nowrap}\n.purchase-name img{margin-right:.45rem}\n.cost-tile{display:inline-flex;align-items:center;gap:.3rem;padding:.15rem .35rem;background:var(--red);border:1px solid #260b12;border-radius:3px;color:#fff;font-weight:700}\n.cost-tile img{width:16px;height:16px}\n@media(max-width:720px){.levels{grid-template-columns:1fr}}\n";
+  document.head.append(styles);
+  const sprites = [
+    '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'
+  ];
+  function makeIcon(track) {
+    const image = document.createElement('img');
+    image.className = 'flake';
+    image.alt = '';
+    image.src = 'data:image/png;base64,' + sprites[Math.floor(track / 2)];
+    return image;
+  }
+  const fields = [...document.querySelectorAll('#levels > div')];
+  const tracks = fields.map((field, track) => {
+    field.classList.add('upgrade');
+    field.prepend(makeIcon(track));
+    return field.querySelector('label').textContent;
+  });
+  const results = document.getElementById('rows');
+  const decorateResults = () => {
+    for (const row of results.rows) {
+      const [, upgrade, , cost] = row.cells;
+      const track = tracks.indexOf(upgrade.textContent);
+      if (track < 0 || upgrade.classList.contains('purchase-name')) continue;
+      upgrade.classList.add('purchase-name');
+      upgrade.prepend(makeIcon(track));
+      const tile = document.createElement('span');
+      tile.className = 'cost-tile';
+      tile.append(makeIcon(0), cost.textContent);
+      cost.replaceChildren(tile);
+    }
+  };
+  new MutationObserver(decorateResults).observe(results, {childList: true});
+  decorateResults();
+
+});
+</script>
 <style>
 :root{color-scheme:dark;--bg:#0c1421;--card:#131f30;--ink:#f1f7ff;--sub:#aebfd3;--line:#30445d;--ice:#a8e6ff}
 *{box-sizing:border-box}
