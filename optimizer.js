@@ -14,18 +14,19 @@ const bonusSnowfallTrack = 6;
 const innerTracks = [bonusSnowfallTrack, 0, 1, 2, 3, 4];
 const trackOrder = [...innerTracks, rainbowMultiplierTrack];
 
-function income([catchLevel, snowfall, goldChance, goldMultiplier, rainbowChance, rainbowMultiplier, bonusSnowfall]) {
-  const catchChance = catchLevel * 0.04;
+function income([catchLevel, snowfall, goldChance, goldMultiplier, rainbowChance, rainbowMultiplier, bonusSnowfall], manualCatch) {
+  const autoCatch = catchLevel * 0.04;
+  const catchChance = autoCatch + (1 - autoCatch) * manualCatch;
   const gold = goldChance * 0.02;
   const rainbow = rainbowChance * 0.01;
   const reward = 1 - gold + gold * (5 + goldMultiplier) * (1 + rainbow * (4 + rainbowMultiplier));
-  // Bonus flakes need to be caught and are assumed to have the usual payout distribution.
-  const bonusSpawns = 1 + bonusSnowfall * catchChance * 0.005 * 10;
+  // Only ordinary flakes can trigger a burst. Bonus flakes require a manual catch.
+  const bonusSpawns = 1 + bonusSnowfall * 0.005 * 10 * manualCatch;
   return 225 * (1 + 0.05 * snowfall) * catchChance * reward * bonusSpawns;
 }
 
-function solve(start) {
-  if (start[0] === 0) return { rate: 0, rows: [] };
+function solve(start, manualCatch = 0) {
+  if (start[0] === 0 && manualCatch === 0) return { rate: 0, rows: [] };
   const caps = maximum.slice();
   if (start.length === bonusSnowfallTrack) {
     start = [...start, 0];
@@ -55,7 +56,7 @@ function solve(start) {
       for (const track of innerTracks) {
         levels[track] = start[track] + Math.floor(offset / stride[track]) % widths[track];
       }
-      const rate = income(levels);
+      const rate = income(levels, manualCatch);
       let best = Infinity;
       for (let track = 0; track < levels.length; track++) {
         const level = levels[track];
@@ -79,15 +80,15 @@ function solve(start) {
   while (index < size - 1 && rows.length < 20) {
     const track = choices[index];
     const cost = costs[track][purchased[track]];
-    hours += cost / income(purchased);
+    hours += cost / income(purchased, manualCatch);
     purchased[track]++;
-    rows.push({ track, cost, level: purchased[track], rate: income(purchased), hours });
+    rows.push({ track, cost, level: purchased[track], rate: income(purchased, manualCatch), hours });
     index += stride[track];
   }
-  return { rate: income(start), rows };
+  return { rate: income(start, manualCatch), rows };
 }
 
 if (typeof self !== "undefined") {
-  self.onmessage = ({ data }) => self.postMessage(solve(data));
+  self.onmessage = ({ data }) => self.postMessage(Array.isArray(data) ? solve(data) : solve(data.levels, data.manualCatch));
 }
 if (typeof module !== "undefined") module.exports = { solve, maximum };
