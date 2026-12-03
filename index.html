@@ -180,7 +180,7 @@ small{color:var(--sub);display:block;margin-top:1rem;font-size:.875rem}
   <p id="status" role="status" hidden></p>
   <div id="output" hidden>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Recommended upgrades">
-      <table><thead><tr><th scope="col">Step</th><th scope="col">Upgrade</th><th scope="col">Level</th><th scope="col">Cost</th><th scope="col">Flakes/hour</th><th scope="col">Elapsed</th></tr></thead><tbody id="rows"></tbody></table>
+      <table><thead><tr><th scope="col">Step</th><th scope="col">Upgrade</th><th scope="col">Level</th><th scope="col">Cost</th><th scope="col">Flakes/hour</th><th scope="col">Elapsed</th><th scope="col" title="Time to earn back the cost from the extra flakes per hour">ROI (payback)</th></tr></thead><tbody id="rows"></tbody></table>
     </div>
   </div>
   <small>Estimates start with zero snowflakes banked and assume you buy as soon as you can afford each upgrade. The order minimizes estimated time to max all seven snowflake upgrades. Manual and automatic catches can trigger Bonus Snowfall. The 10 extra flakes have normal payouts and the same catch odds as other flakes, and cannot trigger another burst. Elapsed time is cumulative.</small>
@@ -372,9 +372,14 @@ function calculate(levels) {
     get("next-purchase").textContent = names[first.track] + " → " + first.level + "/" + caps[first.track] + " · " + format(first.cost) + " snowflakes";
     get("rows").replaceChildren(...rows.map((row, i) => {
       const tr = document.createElement("tr");
-      const minutes = Math.max(1, Math.round(row.hours * 60));
-      const elapsed = minutes < 60 ? minutes + " min" : Math.floor(minutes / 60) + "h " + (minutes % 60) + "m";
-      for (const value of [i + 1, names[row.track], row.level + "/" + caps[row.track], format(row.cost), format(row.rate), elapsed]) {
+      const formatDuration = hours => {
+        const minutes = Math.max(1, Math.round(hours * 60));
+        return minutes < 60 ? minutes + " min" : Math.floor(minutes / 60) + "h " + (minutes % 60) + "m";
+      };
+      const rateGain = row.rate - (i === 0 ? rate : rows[i - 1].rate);
+      const payback = rateGain > 1e-9 ? formatDuration(row.cost / rateGain) : "No payback";
+      const elapsed = formatDuration(row.hours);
+      for (const value of [i + 1, names[row.track], row.level + "/" + caps[row.track], format(row.cost), format(row.rate), elapsed, payback]) {
         tr.insertCell().textContent = value;
       }
       return tr;
