@@ -157,7 +157,7 @@ small{color:var(--sub);display:block;margin-top:1rem;font-size:.875rem}
 <header><p>Idle Obelisk Miner · Winter event</p><h1>Snowflake Upgrade Planner</h1></header>
 <form id="planner">
   <div class="play-settings">
-    <label for="play-style">Play style</label>
+    <label for="game-mode">Mode</label><select id="game-mode"><option value="normal">Normal</option><option value="corrupted">Corrupted</option></select> <label for="play-style">Play style</label>
     <select id="play-style" aria-describedby="play-style-help">
       <option value="0">Full idle</option>
       <option value="0.5">Semi-active</option>
@@ -227,9 +227,31 @@ const names = [
   "+1x Rainbow Snowflake Multiplier",
   "0.5% Chance Per Catch",
 ];
-const caps = [25, 20, 15, 10, 10, 15, 1];
+const modeSelect = document.getElementById("game-mode");
+const modeKey = "snowflake-upgrade-planner.mode";
+const modeUrl = new URL(window.location.href);
+let selectedMode = modeUrl.searchParams.get("mode");
+if (selectedMode !== "normal" && selectedMode !== "corrupted") {
+  try {
+    selectedMode = localStorage.getItem(modeKey);
+  } catch {
+    // The URL preserves the selected mode when storage is unavailable.
+  }
+}
+const mode = selectedMode === "corrupted" ? "corrupted" : "normal";
+modeSelect.value = mode;
+modeSelect.addEventListener("change", () => {
+  try {
+    localStorage.setItem(modeKey, modeSelect.value);
+  } catch {
+    // The destination URL still preserves the selection.
+  }
+  modeUrl.searchParams.set("mode", modeSelect.value);
+  window.location.assign(modeUrl.href);
+});
+const caps = mode === "corrupted" ? [25, 20, 25, 20, 20, 20, 1] : [25, 20, 15, 10, 10, 15, 1];
 const defaults = names.map(() => 0);
-const storageKey = "snowflake-upgrade-planner.levels";
+const normalStorageKey = "snowflake-upgrade-planner.levels"; const storageKey = mode === "corrupted" ? normalStorageKey + ".corrupted" : normalStorageKey;
 const get = id => document.getElementById(id);
 const playStyle = get("play-style");
 const playStyleKey = "snowflake-upgrade-planner.play-style";
@@ -250,7 +272,7 @@ playStyle.addEventListener("change", () => {
 const format = value => value.toLocaleString(undefined, {maximumFractionDigits: 1});
 function loadLevels() {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? (mode === "corrupted" ? localStorage.getItem(normalStorageKey) : null));
     return defaults.map((level, i) => {
       const value = saved?.[i];
       return Number.isInteger(value) && value >= 0 && value <= caps[i] ? value : level;
@@ -357,7 +379,7 @@ function calculate(levels) {
     showStatus("Buy Auto-Catch level 1 to start earning passively.");
     return;
   }
-  worker = new Worker("optimizer.js?v=rainbow-costs-3");
+  worker = new Worker("optimizer.js?v=corrupted-mode-4");
   worker.onerror = () => {
     get("next-purchase").textContent = "Unavailable";
     showStatus("The calculation could not finish. Please try again.");
@@ -386,7 +408,7 @@ function calculate(levels) {
     }));
     get("output").hidden = false;
   };
-  worker.postMessage({levels, manualCatch});
+  worker.postMessage({levels, manualCatch, mode});
 }
 get("planner").addEventListener("submit", event => event.preventDefault());
 scheduleCalculation();
